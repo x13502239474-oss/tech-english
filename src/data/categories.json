@@ -1,0 +1,110 @@
+[
+  {
+    "id": "general-high-freq",
+    "order": "01",
+    "nameZh": "通用高频词汇",
+    "nameEn": "General High-Frequency",
+    "description": "阅读技术文档、AI 工具界面与日常专业交流中最常遇到的基础核心词汇与抽象概念。",
+    "icon": "Sparkles",
+    "accentHex": "#0284C7"
+  },
+  {
+    "id": "common-actions",
+    "order": "02",
+    "nameZh": "常见动作与操作动词",
+    "nameEn": "Common Actions & Verbs",
+    "description": "软件操作、配置修改、数据提取、验证确认与系统控制中最常用的动作动词。",
+    "icon": "Zap",
+    "accentHex": "#0EA5E9"
+  },
+  {
+    "id": "logic-expression",
+    "order": "03",
+    "nameZh": "逻辑关系与表达词汇",
+    "nameEn": "Logic & Discourse",
+    "description": "理清技术文档因果、转折、递进、条件与精确限定关系的连接词与副词。",
+    "icon": "GitCompare",
+    "accentHex": "#2563EB"
+  },
+  {
+    "id": "state-attributes",
+    "order": "04",
+    "nameZh": "状态、属性与描述词汇",
+    "nameEn": "States & Attributes",
+    "description": "描述运行状态、开关权限、稳定性、持久性与系统属性的形容词与状态词。",
+    "icon": "SlidersHorizontal",
+    "accentHex": "#0369A1"
+  },
+  {
+    "id": "ai-llm",
+    "order": "05",
+    "nameZh": "AI 与大语言模型",
+    "nameEn": "AI, LLMs & Agents",
+    "description": "大模型训练推理、提示词工程、RAG、智能体工作流与 AI 编程工具核心术语。",
+    "icon": "BrainCircuit",
+    "accentHex": "#0284C7"
+  },
+  {
+    "id": "programming-dev",
+    "order": "06",
+    "nameZh": "编程与软件开发",
+    "nameEn": "Programming & Dev",
+    "description": "语法语义、变量函数、面向对象、异常回调与编译运行时的编程通用概念。",
+    "icon": "Code2",
+    "accentHex": "#1D4ED8"
+  },
+  {
+    "id": "web-frontend",
+    "order": "07",
+    "nameZh": "Web 开发与前端技术",
+    "nameEn": "Web & Frontend UI",
+    "description": "现代 Web 框架、组件渲染、响应式布局、浏览器交互、可访问性与构建部署。",
+    "icon": "Layout",
+    "accentHex": "#0284C7"
+  },
+  {
+    "id": "backend-network",
+    "order": "08",
+    "nameZh": "后端、网络与服务器",
+    "nameEn": "Backend, Network & Security",
+    "description": "API 通信、身份认证、网络协议、网关代理、限流防护与网络安全运维词汇。",
+    "icon": "Server",
+    "accentHex": "#0F766E"
+  },
+  {
+    "id": "database-data",
+    "order": "09",
+    "nameZh": "数据库与数据处理",
+    "nameEn": "Database & Data",
+    "description": "数据模型、查询事务、索引迁移、序列化、主从复制、分片缓存与数据流水线。",
+    "icon": "Database",
+    "accentHex": "#0369A1"
+  },
+  {
+    "id": "git-devtools",
+    "order": "10",
+    "nameZh": "Git、开发工具与工程协作",
+    "nameEn": "Git, DevTools & Collaboration",
+    "description": "版本控制、CI/CD、代码审查与 Cursor / Claude Code / Gemini / Antigravity 等工具高频词。",
+    "icon": "GitBranch",
+    "accentHex": "#1E40AF"
+  },
+  {
+    "id": "docs-troubleshooting",
+    "order": "11",
+    "nameZh": "技术文档与问题排查",
+    "nameEn": "Docs & Troubleshooting",
+    "description": "前置条件、版本弃用、兼容说明、报错堆栈与故障排查指南中的高频阅读词汇。",
+    "icon": "Wrench",
+    "accentHex": "#0284C7"
+  },
+  {
+    "id": "architecture-engineering",
+    "order": "12",
+    "nameZh": "软件架构与工程设计",
+    "nameEn": "Architecture & Engineering",
+    "description": "模块化、耦合内聚、高并发异步、容错弹性与分布式系统设计的核心架构词汇。",
+    "icon": "Boxes",
+    "accentHex": "#0F172A"
+  }
+]
