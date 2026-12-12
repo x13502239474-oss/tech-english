@@ -140,6 +140,10 @@ export const SearchPage: React.FC = () => {
               entry={entry}
               matchReason={matchReason}
               showCategories
+              navState={{
+                wordIds: hits.map((h) => h.entry.id),
+                contextLabel: `搜索 “${query.trim()}”`,
+              }}
             />
           ))}
         </section>

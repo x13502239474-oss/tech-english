@@ -1,7 +1,17 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Eye, Layers, List } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  Eye,
+  Layers,
+  List,
+  PenLine,
+} from 'lucide-react';
 import { DifficultyBadge, FavoriteButton, SpeakButton } from '../components/Badges';
+import { DictationBox } from '../components/DictationBox';
 import { WordRow } from '../components/WordRow';
 import { useApp } from '../context/AppContext';
 import { previewIntervals } from '../services/sm2';
@@ -14,6 +24,8 @@ export const ReviewPage: React.FC = () => {
   const { queues, snapshot, recordStudyRating } = useApp();
   const [activeTab, setActiveTab] = useState<QueueTab>('due');
   const [viewMode, setViewMode] = useState<'session' | 'list'>('session');
+  const [studyMode, setStudyMode] = useState<'read' | 'dictation'>('read');
+  const [currentIndex, setCurrentIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
 
   const tabs: Array<{ id: QueueTab; label: string; count: number }> = [
@@ -52,14 +64,62 @@ export const ReviewPage: React.FC = () => {
     [activeProgressList]
   );
 
-  const currentItem = activeEntries[0] ?? null;
+  // Safely clamp index when items leave the queue after rating
+  useEffect(() => {
+    if (activeEntries.length === 0) {
+      setCurrentIndex(0);
+    } else if (currentIndex >= activeEntries.length) {
+      setCurrentIndex(activeEntries.length - 1);
+    }
+  }, [activeEntries.length, currentIndex]);
+
+  const safeIndex = Math.min(currentIndex, Math.max(0, activeEntries.length - 1));
+  const currentItem = activeEntries[safeIndex] ?? null;
   const projected = currentItem ? previewIntervals(snapshot.progress[currentItem.entry.id]) : null;
+
+  const goPrev = useCallback(() => {
+    if (safeIndex > 0) {
+      setCurrentIndex(safeIndex - 1);
+      setRevealed(false);
+    }
+  }, [safeIndex]);
+
+  const goNext = useCallback(() => {
+    if (safeIndex < activeEntries.length - 1) {
+      setCurrentIndex(safeIndex + 1);
+      setRevealed(false);
+    }
+  }, [activeEntries.length, safeIndex]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (viewMode !== 'session' || !currentItem) return;
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement
+      ) {
+        return;
+      }
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        goPrev();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        goNext();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [currentItem, goNext, goPrev, viewMode]);
 
   const handleRate = (quality: ReviewQuality) => {
     if (!currentItem) return;
     recordStudyRating(currentItem.entry.id, quality, false);
     setRevealed(false);
   };
+
+  const activeTabLabel = tabs.find((t) => t.id === activeTab)?.label ?? '复习队列';
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
@@ -104,6 +164,7 @@ export const ReviewPage: React.FC = () => {
               type="button"
               onClick={() => {
                 setActiveTab(t.id);
+                setCurrentIndex(0);
                 setRevealed(false);
               }}
               className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors tabular-nums ${
@@ -153,48 +214,110 @@ export const ReviewPage: React.FC = () => {
       ) : viewMode === 'list' ? (
         <div className="space-y-2">
           {activeEntries.map(({ entry }) => (
-            <WordRow key={entry.id} entry={entry} showCategories />
+            <WordRow
+              key={entry.id}
+              entry={entry}
+              showCategories
+              navState={{
+                wordIds: activeEntries.map((x) => x.entry.id),
+                contextLabel: activeTabLabel,
+              }}
+            />
           ))}
         </div>
       ) : (
         currentItem &&
         projected && (
           <section className="mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-            <div className="flex items-center justify-between text-xs text-slate-500 tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 tabular-nums">
               <span>
-                剩余 {activeEntries.length} 词 · 已复习 {currentItem.progress.reviewCount} 次 · EF{' '}
+                第 {safeIndex + 1} / {activeEntries.length} 词 · 已复习{' '}
+                {currentItem.progress.reviewCount} 次 · EF{' '}
                 {currentItem.progress.easeFactor.toFixed(2)}
               </span>
               <div className="flex items-center gap-1.5">
-                <SpeakButton text={currentItem.entry.word} />
+                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setStudyMode('read')}
+                    className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium ${
+                      studyMode === 'read' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                    }`}
+                  >
+                    <BookOpen className="h-3 w-3" />
+                    认读
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStudyMode('dictation');
+                      setRevealed(false);
+                    }}
+                    className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium ${
+                      studyMode === 'dictation' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                    }`}
+                  >
+                    <PenLine className="h-3 w-3" />
+                    默写
+                  </button>
+                </div>
+                {studyMode === 'read' && <SpeakButton text={currentItem.entry.word} />}
                 <FavoriteButton wordId={currentItem.entry.id} />
               </div>
             </div>
 
-            <div className="my-6 text-center">
-              <div className="flex items-center justify-center gap-2">
-                <DifficultyBadge level={currentItem.entry.difficulty} />
-                <span className="text-xs font-semibold text-sky-700">
-                  {currentItem.entry.pos.join(' ')}
-                </span>
+            {studyMode === 'dictation' ? (
+              <div className="mt-4 space-y-4">
+                <DictationBox
+                  entry={currentItem.entry}
+                  onCorrect={() => setRevealed(true)}
+                  hasNext={safeIndex < activeEntries.length - 1}
+                  onNext={goNext}
+                  autoFocus
+                />
+                {!revealed && (
+                  <div className="text-center">
+                    <button
+                      type="button"
+                      onClick={() => setRevealed(true)}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-sky-600"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      展开例句并立即评分
+                    </button>
+                  </div>
+                )}
               </div>
-              <h3 className="mt-2.5 text-3xl font-bold text-slate-900 sm:text-4xl">
-                {currentItem.entry.word}
-              </h3>
-              <p className="mt-1 font-mono text-sm text-slate-500">{currentItem.entry.ipa}</p>
-            </div>
-
-            {!revealed ? (
-              <button
-                type="button"
-                onClick={() => setRevealed(true)}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 px-5 py-3.5 text-sm font-semibold text-white hover:bg-navy-800"
-              >
-                <Eye className="h-4 w-4" />
-                <span>显示释义并评分</span>
-              </button>
             ) : (
-              <div className="space-y-4 border-t border-slate-100 pt-4">
+              <>
+                <div className="my-6 text-center">
+                  <div className="flex items-center justify-center gap-2">
+                    <DifficultyBadge level={currentItem.entry.difficulty} />
+                    <span className="text-xs font-semibold text-sky-700">
+                      {currentItem.entry.pos.join(' ')}
+                    </span>
+                  </div>
+                  <h3 className="mt-2.5 text-3xl font-bold text-slate-900 sm:text-4xl">
+                    {currentItem.entry.word}
+                  </h3>
+                  <p className="mt-1 font-mono text-sm text-slate-500">{currentItem.entry.ipa}</p>
+                </div>
+
+                {!revealed && (
+                  <button
+                    type="button"
+                    onClick={() => setRevealed(true)}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 px-5 py-3.5 text-sm font-semibold text-white hover:bg-navy-800"
+                  >
+                    <Eye className="h-4 w-4" />
+                    <span>显示释义并评分</span>
+                  </button>
+                )}
+              </>
+            )}
+
+            {revealed && (
+              <div className="mt-4 space-y-4 border-t border-slate-100 pt-4">
                 <p className="text-lg font-bold text-slate-900">
                   {currentItem.entry.coreMeaningZh}
                 </p>
@@ -211,7 +334,20 @@ export const ReviewPage: React.FC = () => {
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-2 pt-2 sm:grid-cols-4">
+                <div className="flex justify-end">
+                  <Link
+                    to={`/word/${currentItem.entry.id}`}
+                    state={{
+                      wordIds: activeEntries.map((x) => x.entry.id),
+                      contextLabel: activeTabLabel,
+                    }}
+                    className="text-xs font-medium text-sky-600 hover:underline"
+                  >
+                    查看完整详情 →
+                  </Link>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-4">
                   <button
                     type="button"
                     onClick={() => handleRate(1)}
@@ -247,6 +383,33 @@ export const ReviewPage: React.FC = () => {
                 </div>
               </div>
             )}
+
+            {/* Review Queue Prev / Next Flip Bar */}
+            <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
+              <button
+                type="button"
+                disabled={safeIndex === 0}
+                onClick={goPrev}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:border-sky-300 disabled:opacity-40"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                上一个
+              </button>
+
+              <span className="text-xs font-medium text-slate-500 tabular-nums">
+                {safeIndex + 1} / {activeEntries.length}
+              </span>
+
+              <button
+                type="button"
+                disabled={safeIndex >= activeEntries.length - 1}
+                onClick={goNext}
+                className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-sky-700 disabled:bg-slate-200 disabled:text-slate-400"
+              >
+                下一个
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </section>
         )
       )}

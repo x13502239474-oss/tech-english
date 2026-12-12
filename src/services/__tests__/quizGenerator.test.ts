@@ -39,4 +39,12 @@ describe('Quiz generator quality & non-duplication', () => {
       }
     }
   });
+
+  it('matches dictation spelling across casing, whitespace, phrases, and hyphens', () => {
+    expect(isSpellingMatch('  context  ', 'Context')).toBe(true);
+    expect(isSpellingMatch('context   window', 'Context Window')).toBe(true);
+    expect(isSpellingMatch('fine-tuning', 'Fine-tuning')).toBe(true);
+    expect(isSpellingMatch('rag', 'RAG')).toBe(true);
+    expect(isSpellingMatch('contxt', 'Context')).toBe(false);
+  });
 });

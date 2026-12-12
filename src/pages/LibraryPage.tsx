@@ -119,7 +119,15 @@ export const LibraryPage: React.FC = () => {
             </div>
           ) : (
             favoriteEntries.map((entry) => (
-              <WordRow key={entry.id} entry={entry} showCategories />
+              <WordRow
+                key={entry.id}
+                entry={entry}
+                showCategories
+                navState={{
+                  wordIds: favoriteEntries.map((e) => e.id),
+                  contextLabel: '收藏单词',
+                }}
+              />
             ))
           )}
         </div>
@@ -138,6 +146,10 @@ export const LibraryPage: React.FC = () => {
                 entry={entry}
                 notePreview={note || '已加入生词本'}
                 showCategories
+                navState={{
+                  wordIds: notebookEntries.map((x) => x.entry.id),
+                  contextLabel: '个人生词本',
+                }}
               />
             ))
           )}
@@ -163,7 +175,15 @@ export const LibraryPage: React.FC = () => {
             </div>
           ) : (
             mistakeEntries.map((entry) => (
-              <WordRow key={entry.id} entry={entry} showCategories />
+              <WordRow
+                key={entry.id}
+                entry={entry}
+                showCategories
+                navState={{
+                  wordIds: mistakeEntries.map((e) => e.id),
+                  contextLabel: '错题本',
+                }}
+              />
             ))
           )}
         </div>
@@ -267,7 +287,16 @@ export const LibraryPage: React.FC = () => {
                           词单暂无词条，可在任意单词详情页点击“加入词单”。
                         </p>
                       ) : (
-                        listEntries.map((entry) => <WordRow key={entry.id} entry={entry} />)
+                        listEntries.map((entry) => (
+                          <WordRow
+                            key={entry.id}
+                            entry={entry}
+                            navState={{
+                              wordIds: listEntries.map((e) => e.id),
+                              contextLabel: list.name,
+                            }}
+                          />
+                        ))
                       )}
                     </div>
                   )}
@@ -286,7 +315,15 @@ export const LibraryPage: React.FC = () => {
             </div>
           ) : (
             viewedEntries.map((entry) => (
-              <WordRow key={entry.id} entry={entry} showCategories />
+              <WordRow
+                key={entry.id}
+                entry={entry}
+                showCategories
+                navState={{
+                  wordIds: viewedEntries.map((e) => e.id),
+                  contextLabel: '最近浏览',
+                }}
+              />
             ))
           )}
         </div>
@@ -300,7 +337,15 @@ export const LibraryPage: React.FC = () => {
             </div>
           ) : (
             studiedEntries.map((entry) => (
-              <WordRow key={entry.id} entry={entry} showCategories />
+              <WordRow
+                key={entry.id}
+                entry={entry}
+                showCategories
+                navState={{
+                  wordIds: studiedEntries.map((e) => e.id),
+                  contextLabel: '最近学习',
+                }}
+              />
             ))
           )}
         </div>

@@ -13,11 +13,17 @@ import {
   StatusBadge,
 } from './Badges';
 
+export interface WordNavState {
+  wordIds: string[];
+  contextLabel?: string;
+}
+
 interface WordRowProps {
   entry: VocabEntry;
   matchReason?: string;
   showCategories?: boolean;
   notePreview?: string;
+  navState?: WordNavState;
 }
 
 export const WordRow: React.FC<WordRowProps> = ({
@@ -25,6 +31,7 @@ export const WordRow: React.FC<WordRowProps> = ({
   matchReason,
   showCategories = false,
   notePreview,
+  navState,
 }) => {
   const { snapshot } = useApp();
   const status = snapshot.progress[entry.id]?.status ?? 'new';
@@ -33,6 +40,7 @@ export const WordRow: React.FC<WordRowProps> = ({
     <div className="group flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3 transition-colors hover:border-sky-300 hover:bg-sky-50/20">
       <Link
         to={`/word/${entry.id}`}
+        state={navState}
         className="min-w-0 flex-1 focus:outline-none"
       >
         <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
@@ -80,6 +88,7 @@ export const WordRow: React.FC<WordRowProps> = ({
         </span>
         <Link
           to={`/word/${entry.id}`}
+          state={navState}
           aria-label={`查看 ${entry.word} 详情`}
           className="hidden h-9 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 sm:inline-flex"
         >

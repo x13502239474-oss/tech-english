@@ -225,7 +225,15 @@ export const DictionaryPage: React.FC = () => {
       ) : (
         <div className="space-y-2">
           {filtered.slice(0, visibleLimit).map((entry) => (
-            <WordRow key={entry.id} entry={entry} showCategories />
+            <WordRow
+              key={entry.id}
+              entry={entry}
+              showCategories
+              navState={{
+                wordIds: filtered.map((e) => e.id),
+                contextLabel: selectedLetter === 'ALL' ? 'A-Z 词典' : `字母 ${selectedLetter}`,
+              }}
+            />
           ))}
           {filtered.length > visibleLimit && (
             <div className="pt-2 text-center">

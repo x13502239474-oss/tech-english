@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { BookOpen, ClipboardCheck, Layers, List, Search } from 'lucide-react';
+import { BookOpen, ClipboardCheck, Layers, List, PenLine, Search } from 'lucide-react';
 import {
   DifficultyBadge,
   EntryTypeBadge,
@@ -8,6 +8,7 @@ import {
   MasterToggleButton,
   SpeakButton,
 } from '../components/Badges';
+import { DictationBox } from '../components/DictationBox';
 import { WordRow } from '../components/WordRow';
 import { useApp } from '../context/AppContext';
 import { CATEGORY_BY_ID, vocabIndex } from '../services/vocabIndex';
@@ -39,6 +40,7 @@ export const CategoryDetailPage: React.FC = () => {
   // Study card deck state
   const [cardIndex, setCardIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
+  const [cardStudyMode, setCardStudyMode] = useState<'read' | 'dictation'>('read');
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -87,6 +89,30 @@ export const CategoryDetailPage: React.FC = () => {
     (w) => snapshot.progress[w.id]?.status === 'mastered'
   ).length;
   const currentCard = filtered[cardIndex] ?? null;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (viewMode !== 'cards' || !currentCard) return;
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement
+      ) {
+        return;
+      }
+      if (e.key === 'ArrowLeft' && cardIndex > 0) {
+        e.preventDefault();
+        setCardIndex((i) => Math.max(0, i - 1));
+        setRevealed(false);
+      } else if (e.key === 'ArrowRight' && cardIndex < filtered.length - 1) {
+        e.preventDefault();
+        setCardIndex((i) => Math.min(filtered.length - 1, i + 1));
+        setRevealed(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [cardIndex, currentCard, filtered.length, viewMode]);
 
   return (
     <div className="space-y-4">
@@ -225,7 +251,14 @@ export const CategoryDetailPage: React.FC = () => {
             共 {filtered.length} 个词条
           </div>
           {filtered.slice(0, visibleLimit).map((entry) => (
-            <WordRow key={entry.id} entry={entry} />
+            <WordRow
+              key={entry.id}
+              entry={entry}
+              navState={{
+                wordIds: filtered.map((e) => e.id),
+                contextLabel: `${category.order} · ${category.nameZh}`,
+              }}
+            />
           ))}
           {filtered.length > visibleLimit && (
             <div className="pt-2 text-center">
@@ -242,10 +275,37 @@ export const CategoryDetailPage: React.FC = () => {
       ) : (
         currentCard && (
           <div className="mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-            <div className="flex items-center justify-between text-xs text-slate-500 tabular-nums">
-              <span>
-                卡片 {cardIndex + 1} / {filtered.length}
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 tabular-nums">
+              <div className="flex items-center gap-2">
+                <span>
+                  卡片 {cardIndex + 1} / {filtered.length}
+                </span>
+                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setCardStudyMode('read')}
+                    className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium ${
+                      cardStudyMode === 'read' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                    }`}
+                  >
+                    <BookOpen className="h-3 w-3" />
+                    认读
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCardStudyMode('dictation');
+                      setRevealed(false);
+                    }}
+                    className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium ${
+                      cardStudyMode === 'dictation' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                    }`}
+                  >
+                    <PenLine className="h-3 w-3" />
+                    默写
+                  </button>
+                </div>
+              </div>
               <div className="flex items-center gap-1.5">
                 <SpeakButton text={currentCard.word} />
                 <FavoriteButton wordId={currentCard.id} />
@@ -253,62 +313,89 @@ export const CategoryDetailPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="mt-5 text-center">
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <DifficultyBadge level={currentCard.difficulty} />
-                <EntryTypeBadge type={currentCard.entryType} />
-                <span className="text-xs font-medium text-sky-700">
-                  {currentCard.pos.join(' ')}
-                </span>
-              </div>
-              <h3 className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
-                {currentCard.word}
-              </h3>
-              <p className="mt-1 font-mono text-sm text-slate-500">{currentCard.ipa}</p>
-            </div>
-
-            {!revealed ? (
-              <div className="mt-6 text-center">
-                <button
-                  type="button"
-                  onClick={() => setRevealed(true)}
-                  className="w-full rounded-xl bg-navy-900 px-5 py-3 text-sm font-medium text-white hover:bg-navy-800 sm:w-auto"
-                >
-                  点击查看中文释义与例句
-                </button>
-              </div>
-            ) : (
-              <div className="mt-6 space-y-3 border-t border-slate-100 pt-4">
-                <p className="text-base font-semibold text-slate-900">
-                  {currentCard.coreMeaningZh}
-                </p>
-                {currentCard.generalMeaning && (
-                  <p className="text-sm text-slate-600">
-                    <span className="font-semibold text-slate-700">通用含义：</span>
-                    {currentCard.generalMeaning}
-                  </p>
-                )}
-                {currentCard.techMeaning && (
-                  <p className="text-sm text-slate-600">
-                    <span className="font-semibold text-sky-700">技术含义：</span>
-                    {currentCard.techMeaning}
-                  </p>
-                )}
-                {currentCard.examples[0] && (
+            {cardStudyMode === 'dictation' ? (
+              <div className="mt-4 space-y-4">
+                <DictationBox
+                  entry={currentCard}
+                  onCorrect={() => setRevealed(true)}
+                  hasNext={cardIndex < filtered.length - 1}
+                  onNext={() => {
+                    setCardIndex((i) => Math.min(filtered.length - 1, i + 1));
+                    setRevealed(false);
+                  }}
+                  autoFocus
+                />
+                {revealed && currentCard.examples[0] && (
                   <div className="rounded-xl bg-slate-50 p-3.5">
                     <p className="text-sm text-slate-900">{currentCard.examples[0].en}</p>
                     <p className="mt-1 text-xs text-slate-600">{currentCard.examples[0].zh}</p>
                   </div>
                 )}
-                <div className="pt-1 text-right">
-                  <Link
-                    to={`/word/${currentCard.id}`}
-                    className="text-xs font-medium text-sky-600 hover:underline"
-                  >
-                    查看完整词条详情 →
-                  </Link>
-                </div>
               </div>
+            ) : (
+              <>
+                <div className="mt-5 text-center">
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <DifficultyBadge level={currentCard.difficulty} />
+                    <EntryTypeBadge type={currentCard.entryType} />
+                    <span className="text-xs font-medium text-sky-700">
+                      {currentCard.pos.join(' ')}
+                    </span>
+                  </div>
+                  <h3 className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
+                    {currentCard.word}
+                  </h3>
+                  <p className="mt-1 font-mono text-sm text-slate-500">{currentCard.ipa}</p>
+                </div>
+
+                {!revealed ? (
+                  <div className="mt-6 text-center">
+                    <button
+                      type="button"
+                      onClick={() => setRevealed(true)}
+                      className="w-full rounded-xl bg-navy-900 px-5 py-3 text-sm font-medium text-white hover:bg-navy-800 sm:w-auto"
+                    >
+                      点击查看中文释义与例句
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mt-6 space-y-3 border-t border-slate-100 pt-4">
+                    <p className="text-base font-semibold text-slate-900">
+                      {currentCard.coreMeaningZh}
+                    </p>
+                    {currentCard.generalMeaning && (
+                      <p className="text-sm text-slate-600">
+                        <span className="font-semibold text-slate-700">通用含义：</span>
+                        {currentCard.generalMeaning}
+                      </p>
+                    )}
+                    {currentCard.techMeaning && (
+                      <p className="text-sm text-slate-600">
+                        <span className="font-semibold text-sky-700">技术含义：</span>
+                        {currentCard.techMeaning}
+                      </p>
+                    )}
+                    {currentCard.examples[0] && (
+                      <div className="rounded-xl bg-slate-50 p-3.5">
+                        <p className="text-sm text-slate-900">{currentCard.examples[0].en}</p>
+                        <p className="mt-1 text-xs text-slate-600">{currentCard.examples[0].zh}</p>
+                      </div>
+                    )}
+                    <div className="pt-1 text-right">
+                      <Link
+                        to={`/word/${currentCard.id}`}
+                        state={{
+                          wordIds: filtered.map((e) => e.id),
+                          contextLabel: `${category.order} · ${category.nameZh}`,
+                        }}
+                        className="text-xs font-medium text-sky-600 hover:underline"
+                      >
+                        查看完整词条详情 →
+                      </Link>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
 
             <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4">
@@ -321,8 +408,11 @@ export const CategoryDetailPage: React.FC = () => {
                 }}
                 className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-40"
               >
-                上一个
+                ← 上一个
               </button>
+              <span className="text-xs text-slate-500 tabular-nums">
+                {cardIndex + 1} / {filtered.length}
+              </span>
               <button
                 type="button"
                 disabled={cardIndex >= filtered.length - 1}
@@ -332,7 +422,7 @@ export const CategoryDetailPage: React.FC = () => {
                 }}
                 className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
               >
-                下一个
+                下一个 →
               </button>
             </div>
           </div>

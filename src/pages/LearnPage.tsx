@@ -1,12 +1,22 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Eye, RotateCcw, Sparkles } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  Eye,
+  PenLine,
+  RotateCcw,
+  Sparkles,
+} from 'lucide-react';
 import {
   DifficultyBadge,
   EntryTypeBadge,
   FavoriteButton,
   SpeakButton,
 } from '../components/Badges';
+import { DictationBox } from '../components/DictationBox';
 import { useApp } from '../context/AppContext';
 import { selectDailyNewWords } from '../services/sm2';
 import { CATEGORIES, vocabIndex } from '../services/vocabIndex';
@@ -19,10 +29,13 @@ export const LearnPage: React.FC = () => {
 
   const initialScope = searchParams.get('scope') ?? snapshot.settings.preferredLearnScope ?? 'all';
   const [scope, setScope] = useState(initialScope);
-  const [sessionQueue, setSessionQueue] = useState<VocabEntry[]>([]);
+  const [sessionWords, setSessionWords] = useState<VocabEntry[]>([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [ratedMap, setRatedMap] = useState<Record<string, ReviewQuality>>({});
   const [sessionInitialized, setSessionInitialized] = useState(false);
+  const [sessionCompleted, setSessionCompleted] = useState(false);
+  const [studyMode, setStudyMode] = useState<'read' | 'dictation'>('read');
   const [revealed, setRevealed] = useState(false);
-  const [completedCount, setCompletedCount] = useState(0);
 
   const customListWordSet = useMemo(() => {
     if (!scope.startsWith('list:')) return undefined;
@@ -43,9 +56,11 @@ export const LearnPage: React.FC = () => {
       todayLog.newWordIds,
       customListWordSet
     );
-    setSessionQueue(picked);
+    setSessionWords(picked);
+    setCurrentIndex(0);
+    setRatedMap({});
     setRevealed(false);
-    setCompletedCount(0);
+    setSessionCompleted(picked.length === 0);
     setSessionInitialized(true);
   };
 
@@ -55,13 +70,15 @@ export const LearnPage: React.FC = () => {
       if (remaining > 0) {
         buildSession(remaining, scope);
       } else {
+        setSessionCompleted(true);
         setSessionInitialized(true);
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionInitialized]);
 
-  const currentWord = sessionQueue[0] ?? null;
+  const currentWord = !sessionCompleted ? sessionWords[currentIndex] ?? null : null;
+  const completedCount = Object.values(ratedMap).filter((q) => q > 1).length;
 
   useEffect(() => {
     if (currentWord && snapshot.settings.autoPlayAudio) {
@@ -69,35 +86,65 @@ export const LearnPage: React.FC = () => {
     }
   }, [currentWord?.id, snapshot.settings.autoPlayAudio, speak, currentWord]);
 
+  const goPrev = useCallback(() => {
+    if (currentIndex > 0) {
+      setCurrentIndex((i) => i - 1);
+      setRevealed(false);
+    }
+  }, [currentIndex]);
+
+  const goNext = useCallback(() => {
+    if (currentIndex < sessionWords.length - 1) {
+      setCurrentIndex((i) => i + 1);
+      setRevealed(false);
+    } else if (sessionWords.length > 0) {
+      setSessionCompleted(true);
+    }
+  }, [currentIndex, sessionWords.length]);
+
   const handleRate = (quality: ReviewQuality) => {
     if (!currentWord) return;
     recordStudyRating(currentWord.id, quality, true);
+    setRatedMap((prev) => ({ ...prev, [currentWord.id]: quality }));
 
-    setSessionQueue((prev) => {
-      const [, ...rest] = prev;
-      if (quality === 1) {
-        // Re-queue "不会" word a few cards later inside this session
-        const insertAt = Math.min(rest.length, 2);
-        const copy = [...rest];
+    if (quality === 1) {
+      // Append a reinforcement copy a couple cards ahead if not already queued ahead
+      setSessionWords((prev) => {
+        const alreadyAhead = prev.slice(currentIndex + 1).some((w) => w.id === currentWord.id);
+        if (alreadyAhead) return prev;
+        const copy = [...prev];
+        const insertAt = Math.min(copy.length, currentIndex + 3);
         copy.splice(insertAt, 0, currentWord);
         return copy;
-      }
-      return rest;
-    });
-    if (quality > 1) {
-      setCompletedCount((c) => c + 1);
+      });
     }
-    setRevealed(false);
+
+    if (currentIndex < sessionWords.length - 1 || quality === 1) {
+      setCurrentIndex((i) => i + 1);
+      setRevealed(false);
+    } else {
+      setSessionCompleted(true);
+    }
   };
 
   // Keyboard shortcuts on desktop
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!currentWord) return;
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement
+      ) {
         return;
       }
-      if (e.code === 'Space') {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        goPrev();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        goNext();
+      } else if (studyMode === 'read' && e.code === 'Space') {
         e.preventDefault();
         setRevealed((v) => !v);
       } else if (e.key.toLowerCase() === 'r') {
@@ -112,7 +159,7 @@ export const LearnPage: React.FC = () => {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentWord?.id, revealed]);
+  }, [currentWord?.id, revealed, studyMode, goPrev, goNext]);
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -122,7 +169,9 @@ export const LearnPage: React.FC = () => {
           <div>
             <h2 className="text-base font-bold text-slate-900">每日新词学习</h2>
             <p className="text-xs text-slate-500 tabular-nums">
-              今日已完成 {todayNewDone} / {dailyGoal} 新词 · 本轮剩余 {sessionQueue.length} 词
+              今日已完成 {todayNewDone} / {dailyGoal} 新词 · 本轮第{' '}
+              {sessionWords.length > 0 ? Math.min(currentIndex + 1, sessionWords.length) : 0} /{' '}
+              {sessionWords.length} 词
             </p>
           </div>
 
@@ -193,12 +242,26 @@ export const LearnPage: React.FC = () => {
           <h3 className="mt-3 text-lg font-bold text-slate-900">
             {todayNewDone >= dailyGoal
               ? '今日新词任务已完成！'
-              : '当前范围内暂无更多未学新词'}
+              : '当前学习轮次已完成'}
           </h3>
           <p className="mt-1 text-sm text-slate-600">
             本轮新掌握 {completedCount} 个词汇，系统已根据遗忘曲线为你安排后续复习计划。
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+            {sessionWords.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSessionCompleted(false);
+                  setCurrentIndex(0);
+                  setRevealed(false);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                回看本轮词卡
+              </button>
+            )}
             <button
               type="button"
               onClick={() => buildSession(10, scope)}
@@ -223,7 +286,7 @@ export const LearnPage: React.FC = () => {
         </section>
       ) : (
         <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <DifficultyBadge level={currentWord.difficulty} />
               <EntryTypeBadge type={currentWord.entryType} />
@@ -231,38 +294,92 @@ export const LearnPage: React.FC = () => {
                 {currentWord.pos.join(' ')}
               </span>
             </div>
-            <div className="flex items-center gap-1.5">
-              <SpeakButton text={currentWord.word} />
+
+            <div className="flex items-center gap-2">
+              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setStudyMode('read')}
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium ${
+                    studyMode === 'read' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                  }`}
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  认读
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStudyMode('dictation');
+                    setRevealed(false);
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium ${
+                    studyMode === 'dictation' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                  }`}
+                >
+                  <PenLine className="h-3.5 w-3.5" />
+                  默写
+                </button>
+              </div>
+              {studyMode === 'read' && <SpeakButton text={currentWord.word} />}
               <FavoriteButton wordId={currentWord.id} />
             </div>
           </div>
 
-          <div className="my-6 text-center">
-            <h3 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl break-words">
-              {currentWord.word}
-            </h3>
-            <p className="mt-1.5 font-mono text-sm text-slate-500">{currentWord.ipa}</p>
-            {currentWord.fullForm && (
-              <p className="mt-1 text-xs text-slate-500">{currentWord.fullForm}</p>
-            )}
-          </div>
-
-          {!revealed ? (
-            <div className="space-y-3">
-              <button
-                type="button"
-                onClick={() => setRevealed(true)}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 px-5 py-3.5 text-sm font-semibold text-white hover:bg-navy-800"
-              >
-                <Eye className="h-4 w-4" />
-                <span>查看释义与专业用法（空格键）</span>
-              </button>
-              <p className="text-center text-xs text-slate-400">
-                先在脑海中回想词义，再点击揭晓答案
-              </p>
+          {studyMode === 'dictation' ? (
+            <div className="mt-4 space-y-4">
+              <DictationBox
+                entry={currentWord}
+                onCorrect={() => setRevealed(true)}
+                hasNext={currentIndex < sessionWords.length - 1}
+                onNext={goNext}
+                autoFocus
+              />
+              {!revealed && (
+                <div className="text-center">
+                  <button
+                    type="button"
+                    onClick={() => setRevealed(true)}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-sky-600"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    展开例句并评估掌握度
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
-            <div className="space-y-4 border-t border-slate-100 pt-4">
+            <>
+              <div className="my-6 text-center">
+                <h3 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl break-words">
+                  {currentWord.word}
+                </h3>
+                <p className="mt-1.5 font-mono text-sm text-slate-500">{currentWord.ipa}</p>
+                {currentWord.fullForm && (
+                  <p className="mt-1 text-xs text-slate-500">{currentWord.fullForm}</p>
+                )}
+              </div>
+
+              {!revealed && (
+                <div className="space-y-3">
+                  <button
+                    type="button"
+                    onClick={() => setRevealed(true)}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 px-5 py-3.5 text-sm font-semibold text-white hover:bg-navy-800"
+                  >
+                    <Eye className="h-4 w-4" />
+                    <span>查看释义与专业用法（空格键）</span>
+                  </button>
+                  <p className="text-center text-xs text-slate-400">
+                    先在脑海中回想词义，再点击揭晓答案
+                  </p>
+                </div>
+              )}
+            </>
+          )}
+
+          {revealed && (
+            <div className="mt-4 space-y-4 border-t border-slate-100 pt-4">
               <div>
                 <div className="text-xs font-semibold text-slate-500">中文核心释义</div>
                 <p className="mt-1 text-lg font-bold text-slate-900">
@@ -319,6 +436,10 @@ export const LearnPage: React.FC = () => {
               <div className="flex justify-end">
                 <Link
                   to={`/word/${currentWord.id}`}
+                  state={{
+                    wordIds: sessionWords.map((w) => w.id),
+                    contextLabel: '每日学习',
+                  }}
                   className="text-xs font-medium text-sky-600 hover:underline"
                 >
                   查看完整详情 →
@@ -367,6 +488,32 @@ export const LearnPage: React.FC = () => {
               </div>
             </div>
           )}
+
+          {/* Card Flip / Pagination Bar */}
+          <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
+            <button
+              type="button"
+              disabled={currentIndex === 0}
+              onClick={goPrev}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:border-sky-300 disabled:opacity-40"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              上一个
+            </button>
+
+            <span className="text-xs font-medium text-slate-500 tabular-nums">
+              第 {currentIndex + 1} / {sessionWords.length} 词
+            </span>
+
+            <button
+              type="button"
+              onClick={goNext}
+              className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-sky-700"
+            >
+              <span>{currentIndex < sessionWords.length - 1 ? '下一个' : '完成本轮'}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </section>
       )}
     </div>
